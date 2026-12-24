@@ -13,8 +13,8 @@ workflows:
         distribution_type: app_store
         bundle_identifier: com.gripnsip.app
       vars:
-        # App Store Connect > your app > App Information > Apple ID (a number). Fill this in after creating the app.
-        APP_STORE_APPLE_ID: 0000000000
+        # App Store Connect > your app > App Information > Apple ID (a number).
+        APP_STORE_APPLE_ID: 6851857450
         XCODE_PROJECT: "ios/App/App.xcodeproj"
         XCODE_SCHEME: "App"
       node: 24
