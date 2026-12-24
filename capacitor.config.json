@@ -1,0 +1,26 @@
+{
+  "appId": "com.gripnsip.app",
+  "appName": "Grip n Sip",
+  "webDir": "www",
+  "backgroundColor": "#123c2d",
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#123c2d",
+    "scheme": "gripnsip"
+  },
+  "plugins": {
+    "FirebaseMessaging": {
+      "presentationOptions": [
+        "alert",
+        "badge",
+        "sound"
+      ]
+    },
+    "FirebaseAuthentication": {
+      "skipNativeAuth": true,
+      "providers": [
+        "apple.com"
+      ]
+    }
+  }
+}

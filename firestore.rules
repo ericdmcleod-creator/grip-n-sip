@@ -1,0 +1,58 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function me() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
+    function approved() { return signedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)) && me().status == 'approved'; }
+    function admin() { return approved() && me().role == 'admin'; }
+    function founder() { return signedIn() && exists(/databases/$(database)/documents/meta/admin) && get(/databases/$(database)/documents/meta/admin).data.uid == request.auth.uid; }
+    function ev(eid) { return get(/databases/$(database)/documents/events/$(eid)).data; }
+    function teedOff(eid) { return request.time >= ev(eid).firstTee; }
+    function isLast(eid) { return ev(eid).get('lastPlace', '') == me().playerId; }
+    // Picks lock an hour before the first tee shot. Last place has until the first tee shot.
+    function picksOpen(eid) { return request.time < ev(eid).firstTee - duration.value(1, 'h') || (isLast(eid) && request.time < ev(eid).firstTee); }
+
+    match /meta/admin { allow get: if signedIn(); allow create: if signedIn() && request.resource.data.uid == request.auth.uid; }
+    match /players/{pid} { allow read: if signedIn(); allow write: if admin() || founder(); }
+    match /claims/{pid} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid && exists(/databases/$(database)/documents/players/$(pid));
+      allow delete: if admin() || (signedIn() && resource.data.uid == request.auth.uid);
+    }
+    match /users/{uid} {
+      allow get: if signedIn() && (request.auth.uid == uid || admin());
+      allow list: if admin();
+      // Each player name can be claimed once. Everyone but the commissioner starts out waiting for approval.
+      allow create: if signedIn() && request.auth.uid == uid
+        && getAfter(/databases/$(database)/documents/claims/$(request.resource.data.playerId)).data.uid == uid
+        && ((request.resource.data.status == 'pending' && request.resource.data.role == 'member') || founder());
+      allow update: if admin() || (signedIn() && request.auth.uid == uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['notify', 'fcmTokens']));
+      allow delete: if admin() || (signedIn() && request.auth.uid == uid);
+    }
+    match /events/{eid} {
+      allow read: if approved();
+      allow write: if admin() || founder();
+      match /picks/{pid} {
+        // Hidden from everyone, commissioner included, until the first tee shot. Last place collects them, so can see them.
+        allow get: if approved() && (me().playerId == pid || teedOff(eid) || isLast(eid));
+        allow list: if approved() && (teedOff(eid) || isLast(eid));
+        allow create, update: if admin() || (approved() && me().playerId == pid && picksOpen(eid)
+          && request.resource.data.at == request.time && request.resource.data.by == request.auth.uid
+          && request.resource.data.golfers.size() == 5 && request.resource.data.golfers.toSet().size() == 5);
+        allow delete: if admin();
+      }
+      match /submitted/{pid} {
+        allow read: if approved();
+        allow write: if admin() || (approved() && me().playerId == pid && picksOpen(eid));
+      }
+      // Swaps, double downs and Golden Hammers. Add-only, stamped with the server's clock, so nobody can backdate one.
+      match /moves/{id} {
+        allow read: if approved();
+        allow create: if admin() || (approved() && request.resource.data.pid == me().playerId && request.resource.data.at == request.time
+          && request.resource.data.type in ['swap', 'double', 'hammer'] && teedOff(eid) && ev(eid).status != 'final');
+        allow delete: if admin();
+      }
+      match /live/{d} { allow read: if approved(); allow write: if admin(); }
+    }
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "name": "grip-n-sip",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Grip n Sip: fantasy golf league (iPhone app built with Capacitor)",
+  "scripts": {
+    "build": "node scripts/build-web.mjs",
+    "sync": "npm run build && npx cap sync ios",
+    "test": "node --test tests/unit.mjs && node tests/replay2026.mjs"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "@capacitor-firebase/authentication": "^9.0.0",
+    "@capacitor-firebase/messaging": "^9.0.0",
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/ios": "^9.2.0",
+    "firebase": "^13.5.1"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^9.2.0"
+  }
+}

@@ -1,0 +1,53 @@
+# Codemagic build: makes the iPhone app and uploads it to TestFlight.
+# Start a build in Codemagic (Start new build > ios-testflight), or it runs on every push to main.
+workflows:
+  ios-testflight:
+    name: iPhone app to TestFlight
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    integrations:
+      # Same App Store Connect API key you already added to Codemagic for Hammers.
+      app_store_connect: hammers_asc
+    environment:
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.gripnsip.app
+      vars:
+        # App Store Connect > your app > App Information > Apple ID (a number). Fill this in after creating the app.
+        APP_STORE_APPLE_ID: 0000000000
+        XCODE_PROJECT: "ios/App/App.xcodeproj"
+        XCODE_SCHEME: "App"
+      node: 24
+      xcode: latest
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: main
+          include: true
+    scripts:
+      - name: Install packages
+        script: npm ci
+      - name: Copy the web app and sync it into the iOS project
+        script: |
+          npm run build
+          npx cap sync ios
+      - name: Set up code signing
+        script: xcode-project use-profiles --project "$XCODE_PROJECT"
+      - name: Set the build number (one higher than the last TestFlight build)
+        script: |
+          cd $CM_BUILD_DIR/ios/App
+          LATEST=$(app-store-connect get-latest-testflight-build-number "$APP_STORE_APPLE_ID" || echo 0)
+          agvtool new-version -all $((LATEST + 1))
+      - name: Build the app
+        script: xcode-project build-ipa --project "$XCODE_PROJECT" --scheme "$XCODE_SCHEME"
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        # Builds go to internal testers automatically (no Apple review). Set this to true only for external testers,
+        # after filling in TestFlight > Test Information in App Store Connect.
+        submit_to_testflight: false
+        submit_to_app_store: false

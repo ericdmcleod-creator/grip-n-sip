@@ -1,0 +1,10 @@
+// Test harness: the real screens over an in-memory store, starting from an empty league.
+import { startApp } from '../web/app.js'; import cal from './calendar2027.json';
+const db = { users: {}, claims: new Set(), players: {}, events: {}, admin: null, picks: {} }, W = []; const fire = () => W.forEach((f) => f());
+const w = (get) => (...a) => { const cb = a.find((x) => typeof x === 'function'), f = () => cb(structuredClone(get(...a))); W.push(f); queueMicrotask(f); return () => W.splice(W.indexOf(f), 1); };
+const store = { getUser: async (u) => db.users[u] || null, getAdmin: async () => db.admin, claimAdmin: async (uid) => { db.admin = { uid }; }, watchUser: w((u) => db.users[u] || null), updateUser: async (u, p) => { Object.assign(db.users[u], p); fire(); }, listUsers: async () => Object.entries(db.users).map(([uid, u]) => ({ uid, ...u })), listClaims: async () => new Set(db.claims),
+  claimPlayer: async (uid, p, email, admin) => { db.claims.add(p.id); db.users[uid] = { playerId: p.id, name: p.name, email, status: admin ? 'approved' : 'pending', role: admin ? 'admin' : 'member', notify: {} }; },
+  watchPlayers: w(() => Object.values(db.players)), savePlayer: async (p) => { db.players[p.id] = { ...db.players[p.id], ...p }; fire(); }, watchEvents: w(() => Object.values(db.events)), saveEvent: async (id, e) => { db.events[id] = { id, ...e }; fire(); }, updateEvent: async (id, p) => { Object.assign(db.events[id], p); fire(); },
+  watchPicks: w(() => db.picks), watchMoves: w(() => []), watchSubmitted: w(() => new Set(Object.keys(db.picks))), getBoard: async () => null, addPushToken: async () => {}, savePicks: async (e, p, u, golfers) => { db.picks[p] = { golfers }; fire(); } };
+let cb; window.login = (u) => cb(u ? { uid: u, email: u + '@test' } : null);
+window.app = startApp({ store, NATIVE: false, FBX: {}, now: () => Date.parse('2027-02-08T18:00Z'), onUser: (f) => { cb = f; f(null); }, api: { schedule: async () => cal, leaderboard: async () => { throw new Error('offline'); }, signOut: async () => cb(null) } }); window.db = db;

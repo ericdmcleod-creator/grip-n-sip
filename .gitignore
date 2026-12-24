@@ -1,0 +1,8 @@
+node_modules/
+www/
+.DS_Store
+ios/App/App/public/
+ios/App/CapApp-SPM/symlinks/
+functions/node_modules/
+demo/index.html
+demo/data.js
